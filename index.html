@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compass MSP — CRO Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: #f5f5f3; color: #1a1a18; padding: 2rem; font-size: 14px; line-height: 1.5; }
+  .dash-wrap { max-width: 1100px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 2rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .dash-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #e8e8e4; padding-bottom: 1rem; }
+  .dash-title { font-size: 20px; font-weight: 600; color: #1a1a18; }
+  .dash-period { font-size: 13px; color: #6b6b66; }
+  .section-label { font-size: 10px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: #6b6b66; margin: 1.5rem 0 0.6rem; }
+  .kpi-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .kpi-card { background: #f5f5f3; border-radius: 8px; padding: 14px 16px; }
+  .kpi-label { font-size: 11px; color: #6b6b66; margin: 0 0 6px; }
+  .kpi-actual { font-size: 22px; font-weight: 600; color: #1a1a18; line-height: 1.1; }
+  .kpi-target-row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+  .kpi-target { font-size: 11px; color: #9b9b96; }
+  .kpi-pct { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 3px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .green { background: #639922; } .amber { background: #BA7517; } .red { background: #E24B4A; }
+  .pct-green { color: #3B6D11; } .pct-amber { color: #854F0B; } .pct-red { color: #A32D2D; }
+  .progress-bg { background: #e8e8e4; border-radius: 999px; height: 5px; margin-top: 10px; overflow: hidden; }
+  .progress-fill { height: 5px; border-radius: 999px; }
+  .divider { border: none; border-top: 1px solid #e8e8e4; margin: 1.5rem 0 0; }
+  .legend { display: flex; gap: 16px; margin-top: 1rem; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #6b6b66; }
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  .chart-card { background: #f5f5f3; border-radius: 8px; padding: 14px 16px; }
+  .chart-title { font-size: 12px; color: #6b6b66; margin: 0 0 10px; }
+
+  /* Pipeline */
+  .pipe-row { display: grid; grid-template-columns: 1fr 220px; gap: 10px; margin-bottom: 10px; align-items: start; }
+  .pipe-block { background: #f5f5f3; border-radius: 8px; padding: 14px 16px; }
+  .pipe-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+  .pipe-block-title { font-size: 13px; font-weight: 600; color: #1a1a18; }
+  .pipe-tag { display: inline-flex; align-items: center; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; white-space: nowrap; }
+  .tag-green { background: #eaf3de; color: #3B6D11; }
+  .tag-amber { background: #faeeda; color: #854F0B; }
+  .tag-red { background: #fcebeb; color: #A32D2D; }
+  .pipe-summary { display: flex; gap: 14px; align-items: stretch; }
+  .pipe-sum-item { text-align: right; display: flex; flex-direction: column; }
+  .pipe-sum-label { font-size: 10px; color: #6b6b66; margin: 0 0 2px; white-space: nowrap; }
+  .pipe-sum-val { font-size: 16px; font-weight: 600; color: #1a1a18; white-space: nowrap; }
+  .pipe-sum-sub { font-size: 10px; color: #9b9b96; margin: 2px 0 0; white-space: nowrap; }
+  .pipe-sum-val.closed-val { color: #3B6D11; }
+  .pipe-sum-val.quota-val { color: #A32D2D; }
+  .pipe-sum-val.quota-done { color: #3B6D11; }
+  .pipe-divider-v { width: 1px; background: #e8e8e4; align-self: stretch; flex-shrink: 0; }
+  .forecast-section { margin: 10px 0 12px; }
+  .forecast-bar { display: flex; border-radius: 6px; overflow: hidden; height: 20px; }
+  .fc-segment { display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; overflow: hidden; white-space: nowrap; }
+  .fc-commit { background: #534AB7; color: #EEEDFE; }
+  .fc-high { background: #1D9E75; color: #E1F5EE; }
+  .fc-uncat { background: #B4B2A9; color: #444441; }
+  .forecast-legend { display: flex; gap: 12px; margin-top: 6px; flex-wrap: wrap; }
+  .fc-leg { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #6b6b66; }
+  .fc-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .fc-dot-commit { background: #534AB7; } .fc-dot-high { background: #1D9E75; } .fc-dot-uncat { background: #B4B2A9; }
+  .pipe-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 4px; }
+  .pipe-metric-label { font-size: 11px; color: #6b6b66; margin: 0 0 3px; }
+  .pipe-metric-val { font-size: 14px; font-weight: 600; color: #1a1a18; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .pipe-metric-target { font-size: 11px; color: #9b9b96; margin: 2px 0 0; }
+  .pipe-metric-note { font-size: 11px; color: #9b9b96; margin: 2px 0 0; font-style: italic; }
+  .deal-panel { background: #f5f5f3; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; }
+  .deal-panel-title { font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #6b6b66; margin: 0 0 8px; }
+  .deal-scroll { overflow-y: auto; max-height: 180px; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+  .deal-scroll::-webkit-scrollbar { width: 3px; }
+  .deal-scroll::-webkit-scrollbar-thumb { background: #ccc; border-radius: 99px; }
+  .deal-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; padding: 6px 8px; background: #fff; border-radius: 6px; flex-shrink: 0; }
+  .deal-name { font-size: 11px; font-weight: 600; color: #1a1a18; line-height: 1.3; }
+  .deal-sub { font-size: 10px; color: #6b6b66; margin-top: 1px; }
+  .deal-right { text-align: right; flex-shrink: 0; }
+  .deal-amt { font-size: 12px; font-weight: 600; color: #1a1a18; white-space: nowrap; }
+  .deal-fc { font-size: 10px; white-space: nowrap; font-weight: 600; }
+  .fc-label-commit { color: #534AB7; } .fc-label-high { color: #1D9E75; } .fc-label-uncat { color: #888780; }
+  .eff-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .eff-wide { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .wide-card { background: #f5f5f3; border-radius: 8px; padding: 14px 16px; }
+  .wide-card-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; flex-wrap: wrap; gap: 6px; }
+  .wide-card-title { font-size: 11px; color: #6b6b66; }
+  .acc-bars { display: flex; align-items: flex-end; gap: 6px; height: 52px; }
+  .acc-bar-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; }
+  .acc-bar { width: 100%; border-radius: 3px 3px 0 0; }
+  .acc-label { font-size: 9px; color: #9b9b96; white-space: nowrap; }
+  .acc-pct { font-size: 9px; font-weight: 600; }
+  .slip-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .slip-table th { font-size: 10px; color: #6b6b66; font-weight: 600; text-align: left; padding: 0 0 6px; border-bottom: 1px solid #e8e8e4; }
+  .slip-table th:last-child { text-align: right; }
+  .slip-table td { padding: 5px 0; color: #1a1a18; border-bottom: 1px solid #e8e8e4; }
+  .slip-table td:last-child { text-align: right; }
+  .slip-table tr:last-child td { border-bottom: none; }
+  .slip-cat { font-size: 10px; color: #6b6b66; }
+  .footer-note { margin-top: 1.5rem; font-size: 11px; color: #9b9b96; text-align: center; }
+</style>
+</head>
+<body>
+<div class="dash-wrap">
+  <div class="dash-header">
+    <span class="dash-title">Compass MSP — CRO Dashboard</span>
+    <span class="dash-period">April 2025 &nbsp;|&nbsp; MTD vs. Target</span>
+  </div>
+
+  <p class="section-label">Revenue performance</p>
+  <div class="kpi-grid-4">
+    <div class="kpi-card"><p class="kpi-label">Total MRR</p><p class="kpi-actual">$412K</p><div class="kpi-target-row"><span class="kpi-target">Target $440K</span><span class="kpi-pct pct-amber"><span class="dot amber"></span>94%</span></div><div class="progress-bg"><div class="progress-fill" style="width:94%;background:#BA7517;"></div></div></div>
+    <div class="kpi-card"><p class="kpi-label">Professional services</p><p class="kpi-actual">$87K</p><div class="kpi-target-row"><span class="kpi-target">Target $80K</span><span class="kpi-pct pct-green"><span class="dot green"></span>109%</span></div><div class="progress-bg"><div class="progress-fill" style="width:100%;background:#639922;"></div></div></div>
+    <div class="kpi-card"><p class="kpi-label">Product revenue</p><p class="kpi-actual">$34K</p><div class="kpi-target-row"><span class="kpi-target">Target $40K</span><span class="kpi-pct pct-red"><span class="dot red"></span>85%</span></div><div class="progress-bg"><div class="progress-fill" style="width:85%;background:#E24B4A;"></div></div></div>
+    <div class="kpi-card"><p class="kpi-label">Net revenue retention</p><p class="kpi-actual">104%</p><div class="kpi-target-row"><span class="kpi-target">Target 105%</span><span class="kpi-pct pct-green"><span class="dot green"></span>On track</span></div><div class="progress-bg"><div class="progress-fill" style="width:99%;background:#639922;"></div></div></div>
+  </div>
+
+  <p class="section-label">Pipeline health</p>
+
+  <div class="pipe-row">
+    <div class="pipe-block">
+      <div class="pipe-top">
+        <p class="pipe-block-title">MRR pipeline</p>
+        <div class="pipe-summary">
+          <div class="pipe-sum-item"><p class="pipe-sum-label">Closed (booked)</p><p class="pipe-sum-val closed-val">$248K</p><p class="pipe-sum-sub">56% of quota</p></div>
+          <div class="pipe-divider-v"></div>
+          <div class="pipe-sum-item"><p class="pipe-sum-label">Open pipeline</p><p class="pipe-sum-val">$1.17M</p></div>
+          <div class="pipe-divider-v"></div>
+          <div class="pipe-sum-item"><p class="pipe-sum-label">Quota remaining</p><p class="pipe-sum-val quota-val">$192K</p><p class="pipe-sum-sub">of $440K target</p></div>
+        </div>
+      </div>
+      <div class="forecast-section">
+        <div class="forecast-bar"><div class="fc-segment fc-commit" style="flex:42">Commit $490K</div><div class="fc-segment fc-high" style="flex:35">High $410K</div><div class="fc-segment fc-uncat" style="flex:23">$270K</div></div>
+        <div class="forecast-legend"><span class="fc-leg"><span class="fc-dot fc-dot-commit"></span>Commit $490K</span><span class="fc-leg"><span class="fc-dot fc-dot-high"></span>High $410K</span><span class="fc-leg"><span class="fc-dot fc-dot-uncat"></span>Uncategorized $270K</span></div>
+      </div>
+      <div class="pipe-metrics">
+        <div><p class="pipe-metric-label">Coverage ratio</p><p class="pipe-metric-val">3.6× <span class="pipe-tag tag-green">On target</span></p><p class="pipe-metric-target">Target 3.5×</p></div>
+        <div><p class="pipe-metric-label">New logo value</p><p class="pipe-metric-val">$860K <span class="pipe-tag tag-amber">Below</span></p><p class="pipe-metric-target">Target $1.0M</p></div>
+        <div><p class="pipe-metric-label">New logo opps</p><p class="pipe-metric-val">22 opps</p><p class="pipe-metric-target">Target 25</p></div>
+        <div><p class="pipe-metric-label">Avg deal size</p><p class="pipe-metric-val">$39K <span class="pipe-tag tag-green">On target</span></p><p class="pipe-metric-target">Target $38K</p></div>
+      </div>
+    </div>
+    <div class="deal-panel"><p class="deal-panel-title">Top MRR deals</p><div class="deal-scroll">
+      <div class="deal-item"><div><p class="deal-name">Meridian Logistics</p><p class="deal-sub">Direct / New logo</p></div><div class="deal-right"><p class="deal-amt">$84K</p><p class="deal-fc fc-label-commit">Commit</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Breck Financial Group</p><p class="deal-sub">Partner / New logo</p></div><div class="deal-right"><p class="deal-amt">$71K</p><p class="deal-fc fc-label-commit">Commit</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Hartfield Medical</p><p class="deal-sub">Direct / Expansion</p></div><div class="deal-right"><p class="deal-amt">$58K</p><p class="deal-fc fc-label-high">High</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Apex Construction</p><p class="deal-sub">Inbound / New logo</p></div><div class="deal-right"><p class="deal-amt">$47K</p><p class="deal-fc fc-label-high">High</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Lakewood Partners</p><p class="deal-sub">Partner / New logo</p></div><div class="deal-right"><p class="deal-amt">$43K</p><p class="deal-fc fc-label-uncat">Uncategorized</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Vantage Realty</p><p class="deal-sub">Direct / New logo</p></div><div class="deal-right"><p class="deal-amt">$38K</p><p class="deal-fc fc-label-uncat">Uncategorized</p></div></div>
+    </div></div>
+  </div>
+
+  <div class="pipe-row">
+    <div class="pipe-block">
+      <div class="pipe-top">
+        <p class="pipe-block-title">Professional services pipeline</p>
+        <div class="pipe-summary">
+          <div class="pipe-sum-item"><p class="pipe-sum-label">Closed (booked)</p><p class="pipe-sum-val closed-val">$87K</p><p class="pipe-sum-sub">109% of quota</p></div>
+          <div class="pipe-divider-v"></div>
+          <div class="pipe-sum-item"><p class="pipe-sum-label">Open pipeline</p><p class="pipe-sum-val">$310K</p></div>
+          <div class="pipe-divider-v"></div>
+          <div class="pipe-sum-item"><p class="pipe-sum-label">Quota remaining</p><p class="pipe-sum-val quota-done">$0</p><p class="pipe-sum-sub">quota exceeded</p></div>
+        </div>
+      </div>
+      <div class="forecast-section">
+        <div class="forecast-bar"><div class="fc-segment fc-commit" style="flex:38">Commit $118K</div><div class="fc-segment fc-high" style="flex:38">High $118K</div><div class="fc-segment fc-uncat" style="flex:24">$74K</div></div>
+        <div class="forecast-legend"><span class="fc-leg"><span class="fc-dot fc-dot-commit"></span>Commit $118K</span><span class="fc-leg"><span class="fc-dot fc-dot-high"></span>High $118K</span><span class="fc-leg"><span class="fc-dot fc-dot-uncat"></span>Uncategorized $74K</span></div>
+      </div>
+      <div class="pipe-metrics">
+        <div><p class="pipe-metric-label">Open proposal value</p><p class="pipe-metric-val">$310K <span class="pipe-tag tag-amber">Below</span></p><p class="pipe-metric-target">Target $360K</p></div>
+        <div><p class="pipe-metric-label">Avg project size</p><p class="pipe-metric-val">$28K <span class="pipe-tag tag-amber">Below</span></p><p class="pipe-metric-target">Target $32K</p></div>
+        <div><p class="pipe-metric-label">Open opportunities</p><p class="pipe-metric-val">11 opps</p><p class="pipe-metric-note">context only</p></div>
+      </div>
+    </div>
+    <div class="deal-panel"><p class="deal-panel-title">Top PS proposals</p><div class="deal-scroll">
+      <div class="deal-item"><div><p class="deal-name">Hartfield Medical</p><p class="deal-sub">Network migration</p></div><div class="deal-right"><p class="deal-amt">$62K</p><p class="deal-fc fc-label-commit">Commit</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Meridian Logistics</p><p class="deal-sub">Security assessment</p></div><div class="deal-right"><p class="deal-amt">$48K</p><p class="deal-fc fc-label-high">High</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Crestview Schools</p><p class="deal-sub">Cloud migration</p></div><div class="deal-right"><p class="deal-amt">$41K</p><p class="deal-fc fc-label-commit">Commit</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Thornton Mfg.</p><p class="deal-sub">Compliance readiness</p></div><div class="deal-right"><p class="deal-amt">$35K</p><p class="deal-fc fc-label-high">High</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Apex Construction</p><p class="deal-sub">M365 deployment</p></div><div class="deal-right"><p class="deal-amt">$29K</p><p class="deal-fc fc-label-uncat">Uncategorized</p></div></div>
+    </div></div>
+  </div>
+
+  <div class="pipe-row">
+    <div class="pipe-block">
+      <div class="pipe-top">
+        <p class="pipe-block-title">Product pipeline</p>
+        <div class="pipe-summary">
+          <div class="pipe-sum-item"><p class="pipe-sum-label">Closed (booked)</p><p class="pipe-sum-val closed-val">$34K</p><p class="pipe-sum-sub">85% of quota</p></div>
+          <div class="pipe-divider-v"></div>
+          <div class="pipe-sum-item"><p class="pipe-sum-label">Open pipeline</p><p class="pipe-sum-val">$94K</p></div>
+          <div class="pipe-divider-v"></div>
+          <div class="pipe-sum-item"><p class="pipe-sum-label">Quota remaining</p><p class="pipe-sum-val quota-val">$6K</p><p class="pipe-sum-sub">of $40K target</p></div>
+        </div>
+      </div>
+      <div class="forecast-section">
+        <div class="forecast-bar"><div class="fc-segment fc-commit" style="flex:30">Commit $28K</div><div class="fc-segment fc-high" style="flex:36">High $34K</div><div class="fc-segment fc-uncat" style="flex:34">$32K</div></div>
+        <div class="forecast-legend"><span class="fc-leg"><span class="fc-dot fc-dot-commit"></span>Commit $28K</span><span class="fc-leg"><span class="fc-dot fc-dot-high"></span>High $34K</span><span class="fc-leg"><span class="fc-dot fc-dot-uncat"></span>Uncategorized $32K</span></div>
+      </div>
+      <div class="pipe-metrics">
+        <div><p class="pipe-metric-label">Quoted value</p><p class="pipe-metric-val">$94K <span class="pipe-tag tag-red">Below</span></p><p class="pipe-metric-target">Target $120K</p></div>
+        <div><p class="pipe-metric-label">Avg quote size</p><p class="pipe-metric-val">$5.2K <span class="pipe-tag tag-amber">Near target</span></p><p class="pipe-metric-target">Target $5.5K</p></div>
+        <div><p class="pipe-metric-label">Open quotes</p><p class="pipe-metric-val">18 quotes</p><p class="pipe-metric-note">context only</p></div>
+      </div>
+    </div>
+    <div class="deal-panel"><p class="deal-panel-title">Top product quotes</p><div class="deal-scroll">
+      <div class="deal-item"><div><p class="deal-name">Breck Financial Group</p><p class="deal-sub">Firewall refresh</p></div><div class="deal-right"><p class="deal-amt">$18K</p><p class="deal-fc fc-label-commit">Commit</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Lakewood Partners</p><p class="deal-sub">Endpoint hardware</p></div><div class="deal-right"><p class="deal-amt">$14K</p><p class="deal-fc fc-label-high">High</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Thornton Mfg.</p><p class="deal-sub">Server upgrade</p></div><div class="deal-right"><p class="deal-amt">$11K</p><p class="deal-fc fc-label-commit">Commit</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Vantage Realty</p><p class="deal-sub">Switch stack</p></div><div class="deal-right"><p class="deal-amt">$9K</p><p class="deal-fc fc-label-high">High</p></div></div>
+      <div class="deal-item"><div><p class="deal-name">Crestview Schools</p><p class="deal-sub">Laptop refresh</p></div><div class="deal-right"><p class="deal-amt">$7K</p><p class="deal-fc fc-label-uncat">Uncategorized</p></div></div>
+    </div></div>
+  </div>
+
+  <p class="section-label">Sales efficiency</p>
+  <div class="eff-grid">
+    <div class="kpi-card"><p class="kpi-label">Win rate</p><p class="kpi-actual">31%</p><div class="kpi-target-row"><span class="kpi-target">Target 35%</span><span class="kpi-pct pct-red"><span class="dot red"></span>89%</span></div><div class="progress-bg"><div class="progress-fill" style="width:89%;background:#E24B4A;"></div></div></div>
+    <div class="kpi-card"><p class="kpi-label">Avg sales cycle</p><p class="kpi-actual">52 days</p><div class="kpi-target-row"><span class="kpi-target">Target &le;60 days</span><span class="kpi-pct pct-green"><span class="dot green"></span>On target</span></div><div class="progress-bg"><div class="progress-fill" style="width:87%;background:#639922;"></div></div></div>
+    <div class="kpi-card"><p class="kpi-label">Quota attainment</p><p class="kpi-actual">78%</p><div class="kpi-target-row"><span class="kpi-target">Target 85%</span><span class="kpi-pct pct-amber"><span class="dot amber"></span>92%</span></div><div class="progress-bg"><div class="progress-fill" style="width:78%;background:#BA7517;"></div></div></div>
+    <div class="kpi-card"><p class="kpi-label">MQL &rarr; SQL conversion</p><p class="kpi-actual">24%</p><div class="kpi-target-row"><span class="kpi-target">Target 20%</span><span class="kpi-pct pct-green"><span class="dot green"></span>120%</span></div><div class="progress-bg"><div class="progress-fill" style="width:100%;background:#639922;"></div></div></div>
+  </div>
+
+  <div class="eff-wide">
+    <div class="wide-card">
+      <div class="wide-card-header"><p class="wide-card-title">Forecast accuracy — last 4 periods</p><span class="kpi-pct pct-amber"><span class="dot amber"></span>Improving</span></div>
+      <div class="acc-bars" id="accBars"></div>
+      <div style="display:flex;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid #e8e8e4;">
+        <span style="font-size:11px;color:#6b6b66;">Current period (Apr)</span>
+        <span style="font-size:13px;font-weight:600;color:#1a1a18;">Target &ge;85%</span>
+      </div>
+    </div>
+    <div class="wide-card">
+      <div class="wide-card-header"><p class="wide-card-title">Deal slip rate — MTD</p><span class="kpi-pct pct-red"><span class="dot red"></span>Above target</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div><p style="font-size:11px;color:#6b6b66;margin:0 0 3px;">Deals slipped</p><p style="font-size:22px;font-weight:600;color:#1a1a18;margin:0;">6 <span style="font-size:13px;font-weight:400;color:#6b6b66;">opps</span></p><p style="font-size:11px;color:#9b9b96;margin:3px 0 0;">Target &le;4</p></div>
+        <div><p style="font-size:11px;color:#6b6b66;margin:0 0 3px;">Value slipped</p><p style="font-size:22px;font-weight:600;color:#1a1a18;margin:0;">$187K</p><p style="font-size:11px;color:#9b9b96;margin:3px 0 0;">Target &le;$120K</p></div>
+      </div>
+      <table class="slip-table">
+        <thead><tr><th>Category</th><th># deals</th><th>$ slipped</th></tr></thead>
+        <tbody>
+          <tr><td>MRR<span class="slip-cat"> / new logo</span></td><td>3</td><td>$108K</td></tr>
+          <tr><td>MRR<span class="slip-cat"> / expansion</span></td><td>1</td><td>$41K</td></tr>
+          <tr><td>PS</td><td>2</td><td>$38K</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <p class="section-label">Customer health</p>
+  <div class="kpi-grid-4">
+    <div class="kpi-card"><p class="kpi-label">Client retention rate</p><p class="kpi-actual">96%</p><div class="kpi-target-row"><span class="kpi-target">Target 95%</span><span class="kpi-pct pct-green"><span class="dot green"></span>101%</span></div><div class="progress-bg"><div class="progress-fill" style="width:100%;background:#639922;"></div></div></div>
+    <div class="kpi-card"><p class="kpi-label">Client churn rate</p><p class="kpi-actual">2.1%</p><div class="kpi-target-row"><span class="kpi-target">Target &le;2.5%</span><span class="kpi-pct pct-green"><span class="dot green"></span>On target</span></div><div class="progress-bg"><div class="progress-fill" style="width:100%;background:#639922;"></div></div></div>
+    <div class="kpi-card"><p class="kpi-label">NPS score</p><p class="kpi-actual">+48</p><div class="kpi-target-row"><span class="kpi-target">Target +50</span><span class="kpi-pct pct-amber"><span class="dot amber"></span>96%</span></div><div class="progress-bg"><div class="progress-fill" style="width:96%;background:#BA7517;"></div></div></div>
+    <div class="kpi-card"><p class="kpi-label">Avg revenue per client</p><p class="kpi-actual">$8.2K</p><div class="kpi-target-row"><span class="kpi-target">Target $8.0K</span><span class="kpi-pct pct-green"><span class="dot green"></span>103%</span></div><div class="progress-bg"><div class="progress-fill" style="width:100%;background:#639922;"></div></div></div>
+  </div>
+
+  <hr class="divider">
+  <div class="chart-row">
+    <div class="chart-card"><p class="chart-title">MRR trend — Q1 monthly</p><div style="position:relative;height:140px;"><canvas id="mrrChart" role="img" aria-label="MRR trend: Jan $378K, Feb $395K, Mar $412K">Jan $378K, Feb $395K, Mar $412K</canvas></div></div>
+    <div class="chart-card"><p class="chart-title">Revenue mix — April</p><div style="position:relative;height:140px;"><canvas id="mixChart" role="img" aria-label="Revenue mix: MRR 77%, PS 16%, Product 7%">MRR 77%, PS 16%, Product 7%</canvas></div></div>
+  </div>
+
+  <div class="legend">
+    <span class="legend-item"><span class="dot green"></span>On/above target</span>
+    <span class="legend-item"><span class="dot amber"></span>Within 10% of target</span>
+    <span class="legend-item"><span class="dot red"></span>Below 90% of target</span>
+  </div>
+  <p class="footer-note">Compass MSP &mdash; CRO Dashboard &mdash; April 2025 &mdash; All figures illustrative; replace with actual data before use.</p>
+</div>
+
+<script>
+  const accData = [
+    { period: 'Jan', pct: 71, color: '#E24B4A' },
+    { period: 'Feb', pct: 78, color: '#BA7517' },
+    { period: 'Mar', pct: 82, color: '#BA7517' },
+    { period: 'Apr', pct: 88, color: '#639922' }
+  ];
+  const container = document.getElementById('accBars');
+  accData.forEach(d => {
+    const wrap = document.createElement('div'); wrap.className = 'acc-bar-wrap';
+    const pctLabel = document.createElement('span'); pctLabel.className = 'acc-pct'; pctLabel.style.color = d.color; pctLabel.textContent = d.pct + '%';
+    const bar = document.createElement('div'); bar.className = 'acc-bar'; bar.style.height = Math.round(d.pct * 52 / 100) + 'px'; bar.style.background = d.color;
+    const label = document.createElement('span'); label.className = 'acc-label'; label.textContent = d.period;
+    wrap.appendChild(pctLabel); wrap.appendChild(bar); wrap.appendChild(label); container.appendChild(wrap);
+  });
+
+  new Chart(document.getElementById('mrrChart'), {
+    type: 'bar',
+    data: { labels: ['Jan','Feb','Mar'], datasets: [
+      { label: 'MRR ($K)', data: [378,395,412], backgroundColor: '#7F77DD', borderRadius: 4, borderSkipped: false },
+      { label: 'Target', data: [400,420,440], type: 'line', backgroundColor: 'transparent', borderColor: 'rgba(0,0,0,0.2)', borderWidth: 1.5, borderDash: [4,3], pointRadius: 0, tension: 0 }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' $' + ctx.parsed.y + 'K' } } }, scales: { x: { grid: { color: 'rgba(0,0,0,0.06)' }, ticks: { color: 'rgba(0,0,0,0.4)', font: { size: 11 } } }, y: { grid: { color: 'rgba(0,0,0,0.06)' }, ticks: { color: 'rgba(0,0,0,0.4)', font: { size: 11 }, callback: v => '$' + v + 'K' }, beginAtZero: false, min: 340 } } }
+  });
+
+  new Chart(document.getElementById('mixChart'), {
+    type: 'doughnut',
+    data: { labels: ['MRR','PS','Product'], datasets: [{ data: [77,16,7], backgroundColor: ['#7F77DD','#1D9E75','#B4B2A9'], borderWidth: 0, hoverOffset: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + ctx.parsed + '%' } } } }
+  });
+</script>
+</body>
+</html>
